@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual env
+venv/
+.venv/
+
+# Environment variables
+.env
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Node (if any)
+node_modules/
+dist/
+build/
+
+# ML / Data files
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.avi
+*.mov
+
+driver_safety_system/*.jpg
+driver_safety_system/*.png
+driver_safety_system/*.mp4
+driver_safety_system/classification_frames/*
+
+# Models (VERY IMPORTANT)
+*.pt
+*.pth
+*.task
+
+# Backup / temp
+backup/
+tmp/
+temp/
+
+# Minikube binary (IMPORTANT FIX)
+minikube-linux-amd64
+
+# Docker / system
+*.tar
+*.gz
+*.zip
+
+# IDE
+.vscode/
+.idea/
+
+# Testing cache
+.pytest_cache/
