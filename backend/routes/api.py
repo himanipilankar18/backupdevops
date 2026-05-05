@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, Request, UploadFile, File, Form
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse, Response
 
 import logging
 
@@ -436,4 +436,67 @@ def get_frame_stats(request: Request):
         return JSONResponse(
             {"status": "error", "message": str(e)},
             status_code=400,
+        )
+
+
+@router.get("/metrics")
+def metrics(request: Request):
+    """
+    Prometheus metrics endpoint.
+    Returns basic application metrics in Prometheus format.
+    """
+    try:
+        try:
+            from prometheus_client import generate_latest, CollectorRegistry, Gauge
+        except ImportError:
+            # If prometheus_client is not installed, return basic metrics as text
+            logger.warning("prometheus-client not installed, returning basic metrics")
+            service = request.app.state.monitoring_service
+            status = service.status()
+            metrics_text = f"""# HELP app_monitoring_running Whether monitoring is running
+# TYPE app_monitoring_running gauge
+app_monitoring_running {1 if status.get("monitoring") else 0}
+# HELP app_fatigue_score Current fatigue score
+# TYPE app_fatigue_score gauge
+app_fatigue_score {status.get("fatigue_score", 0)}
+# HELP app_distraction_score Current distraction score
+# TYPE app_distraction_score gauge
+app_distraction_score {status.get("distraction_score", 0)}
+# HELP app_face_detected Whether face is detected
+# TYPE app_face_detected gauge
+app_face_detected {1 if status.get("face_detected") else 0}
+"""
+            return Response(content=metrics_text, media_type="text/plain; charset=utf-8")
+        
+        # Create registry
+        registry = CollectorRegistry()
+        
+        # Get service status
+        service = request.app.state.monitoring_service
+        status = service.status()
+        
+        # Create gauges
+        app_running = Gauge("app_monitoring_running", "Whether monitoring is running", registry=registry)
+        app_running.set(1 if status.get("monitoring") else 0)
+        
+        fatigue_score = Gauge("app_fatigue_score", "Current fatigue score", registry=registry)
+        fatigue_score.set(status.get("fatigue_score", 0))
+        
+        distraction_score = Gauge("app_distraction_score", "Current distraction score", registry=registry)
+        distraction_score.set(status.get("distraction_score", 0))
+        
+        face_detected = Gauge("app_face_detected", "Whether face is detected", registry=registry)
+        face_detected.set(1 if status.get("face_detected") else 0)
+        
+        # Generate metrics
+        metrics_output = generate_latest(registry)
+        
+        return Response(content=metrics_output, media_type="text/plain; charset=utf-8")
+    except Exception as e:
+        logger.error(f"Error generating metrics: {e}")
+        # Return simple error response to prevent Prometheus scraping errors
+        return Response(
+            content="# Metrics unavailable\n",
+            status_code=200,
+            media_type="text/plain; charset=utf-8"
         )
